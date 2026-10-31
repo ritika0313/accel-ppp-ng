@@ -311,7 +311,7 @@ static void send_conf_ack(struct ppp_fsm_t *fsm)
 static void send_conf_nak(struct ppp_fsm_t *fsm)
 {
 	struct ppp_ipv6cp_t *ipv6cp = container_of(fsm, typeof(*ipv6cp), fsm);
-	uint8_t *buf = _malloc(ipv6cp->conf_req_len), *ptr = buf, *ptr1;
+	uint8_t *buf = _malloc(ipv6cp->ropt_len + sizeof(struct ipv6cp_hdr_t)), *ptr = buf, *ptr1;
 	struct ipv6cp_hdr_t *ipv6cp_hdr = (struct ipv6cp_hdr_t*)ptr;
 	struct recv_opt_t *ropt;
 
@@ -438,6 +438,13 @@ static int ipv6cp_recv_conf_req(struct ppp_ipv6cp_t *ipv6cp, uint8_t *data, int 
 	list_for_each_entry(ropt, &ipv6cp->ropt_list, entry) {
 		list_for_each_entry(lopt, &ipv6cp->options, entry) {
 			if (lopt->id == ropt->hdr->id) {
+				if (lopt->state != IPV6CP_OPT_NONE) {
+					ropt->state = IPV6CP_OPT_REJ;
+					ropt->lopt = lopt;
+					ret = IPV6CP_OPT_REJ;
+					break;
+				}
+
 				r = lopt->h->recv_conf_req(ipv6cp, lopt, (uint8_t*)ropt->hdr);
 				if (r == IPV6CP_OPT_TERMACK) {
 					send_term_ack(&ipv6cp->fsm);

@@ -307,7 +307,7 @@ static void send_conf_ack(struct ppp_fsm_t *fsm)
 static void send_conf_nak(struct ppp_fsm_t *fsm)
 {
 	struct ppp_ipcp_t *ipcp = container_of(fsm, typeof(*ipcp), fsm);
-	uint8_t *buf = _malloc(ipcp->conf_req_len), *ptr = buf, *ptr1;
+	uint8_t *buf = _malloc(ipcp->ropt_len + sizeof(struct ipcp_hdr_t)), *ptr = buf, *ptr1;
 	struct ipcp_hdr_t *ipcp_hdr = (struct ipcp_hdr_t*)ptr;
 	struct recv_opt_t *ropt;
 
@@ -434,6 +434,13 @@ static int ipcp_recv_conf_req(struct ppp_ipcp_t *ipcp, uint8_t *data, int size)
 	list_for_each_entry(ropt, &ipcp->ropt_list, entry) {
 		list_for_each_entry(lopt, &ipcp->options, entry) {
 			if (lopt->id == ropt->hdr->id) {
+				if (lopt->state != IPCP_OPT_NONE) {
+					ropt->state = IPCP_OPT_REJ;
+					ropt->lopt = lopt;
+					ret = IPCP_OPT_REJ;
+					break;
+				}
+
 				r = lopt->h->recv_conf_req(ipcp, lopt, (uint8_t*)ropt->hdr);
 				if (r == IPCP_OPT_TERMACK) {
 					send_term_ack(&ipcp->fsm);
